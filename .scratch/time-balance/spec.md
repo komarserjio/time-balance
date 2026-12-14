@@ -91,15 +91,26 @@ Mobile layout throughout. On wide screens the same layout is centered in a narro
 
 ### Home
 
-- **Balance**, large, as `h:mm` with a sign when negative (e.g. `−0:35`). It is styled differently in Debt.
-- **Running Session** (only while one runs) shows:
-  - its Tag and kind
-  - the **time remaining**, counting down every second
-  - progress through the Duration
-  - what it means for the Balance: "+0:25 when done" for Earning, or "0:45 spent" for Spending
-  - a **Stop** button.
-- **Tag buttons**: non-archived Tags, grouped under *Earn* and *Spend*. Tapping one opens the Duration picker. They are disabled while a Session is running.
-- Empty state, when no Tags exist: a prompt to add the starter set in one tap, or to create a Tag.
+Home has two states: **idle** and **running**. Visual reference: variant C of the [Home prototype](../../prototypes/home-screen/index.html) (`?variant=C`), kept on the `design/v1-spec` branch.
+
+**Idle**
+- The Balance reads as a sentence, centered vertically:
+  - "You have **1:25** to spend."
+  - In Debt: "You owe **0:35**. Go earn it back.", with the number in the Debt color. The number is shown without a minus sign, because the words already say it.
+- **Tag chips** sit in one horizontal, scrolling row above the bottom bar, within thumb reach. They list every non-archived Tag, Earning Tags first, each with a small dot in its kind's color. Tapping a chip opens the Duration picker for that Tag.
+- Nothing else is on the screen: no stats, no today's totals.
+- Empty state, when no Tags exist: the chip row is replaced by a prompt to add the starter set in one tap, or to create a Tag.
+
+**Running** (a full-screen takeover)
+- The whole screen fills with the Session's kind color (see Visual design), and the bottom bar is hidden.
+- From top to bottom:
+  - "Reading · earning" / "Gaming · spending"
+  - the **time remaining**, very large, counting down every second
+  - a progress bar for the Duration
+  - one line on what it means for the Balance: "+0:25 when done · Balance 1:25" for Earning, or "0:45 spent · Balance 0:40" for Spending
+  - a large **Stop** button at the bottom, which asks for confirmation (see Ending a Session).
+- A Spending Session that puts the Balance into Debt doesn't turn the screen red. Only the Balance figure in that line changes, shown as a white pill with Debt-colored text.
+- When the Session completes, Home returns to idle and shows "Time's up".
 
 ### Log
 
@@ -118,9 +129,49 @@ Mobile layout throughout. On wide screens the same layout is centered in a narro
 
 Earning: Reading, Training, Learning. Spending: Gaming, Scrolling. These are ordinary Tags afterwards.
 
+## Visual design
+
+Minimal and mobile-first. The values below are binding. Spacing, radii and animation follow the prototype and don't need to match exactly.
+
+### Theme
+
+The app follows the system light/dark setting. There is no in-app toggle in v1.
+
+| Token | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| Background | `#fafaf7` | `#0e0e0e` | Screens, sheets |
+| Text | `#141414` | `#ededea` | Primary text, the Balance |
+| Muted | `#8b8b86` | `#7d7d78` | The sentence around the Balance, secondary text |
+| Line | `#e7e6e1` | `#262626` | Dividers, bottom bar border |
+| Soft | `#f0efea` | `#1b1b1b` | Chip and preset backgrounds |
+| Earning dot | `#2f9e6b` | `#2f9e6b` | Dot on Earning chips |
+| Spending dot | `#d9822b` | `#d9822b` | Dot on Spending chips |
+| Debt | `#d64545` | `#e5605b` | Balance in Debt, Debt warnings |
+
+**Running takeover** (the same in both themes, with white text):
+- Earning: `#1f6b4a` (forest green)
+- Spending: `#a14f17` (burnt orange)
+
+Both reach at least 4.5:1 contrast with white text. The Debt pill on the takeover is white with `#c03a36` text.
+
+### Type
+
+- The system font stack (SF Pro on Apple devices), with tabular numerals for every number.
+- **Balance number:** weight 700, tight letter-spacing, `clamp(88px, 30vw, 136px)`. Above 5 characters (e.g. `24d 3h`) it drops to `clamp(64px, 21vw, 96px)` so it always fits a 375 px screen.
+- **The sentence around it:** 28px, muted.
+- **Countdown:** weight 700, `clamp(80px, 27vw, 120px)`. For Sessions of an hour or more (`h:mm:ss`), it drops to `clamp(56px, 18vw, 84px)`.
+- **Chips and buttons:** 17px, weight 500–700.
+
+### Layout
+
+- Content is at most 440px wide, centered on wide screens. Full-bleed backgrounds (the running takeover) still fill the window.
+- Tap targets are at least 44px. Tag chips are 52px tall pills. Stop is a 64px-tall full-width button.
+- Respect safe-area insets at the top and bottom.
+
 ## Display formats
 
-- Durations and the Balance use `h:mm`. Hours are not capped (`27:05`).
+- Durations use `h:mm`.
+- The Balance uses `h:mm` below 24 hours. From 24 hours up it shows days and whole hours, `Nd Nh` (e.g. `3d 4h`, `−1d 2h`), dropping the hours when they are zero (`3d`). Minutes are not shown at that size, and the Session Log keeps the exact Durations.
 - Time remaining uses `m:ss` under an hour and `h:mm:ss` from an hour up.
 - Clock times and dates use the device locale.
 
@@ -148,9 +199,9 @@ Open-ended (stopwatch) Sessions, pause, extending or editing a Running Session, 
 
 ## Acceptance scenarios
 
-1. Fresh install → add the starter set → tap Reading → pick 25 → Start. The countdown runs from 25:00, Home shows "+0:25 when done", the Balance doesn't change, and the Tag buttons are disabled.
+1. Fresh install → add the starter set → tap Reading → pick 25 → Start. The countdown runs from 25:00, Home switches to the green running takeover showing "+0:25 when done", the Balance doesn't change, and no Tag chips are reachable.
 2. Let the Reading Session reach zero with the app open → "Time's up · Reading +0:25" appears, and the Balance goes up by 0:25.
-3. Balance 0:20 → tap Gaming → the picker shows Balance 0:20 and an "All (0:20)" preset → choose 45 → the Debt warning "This goes 0:25 into Debt" appears → Start. The Balance drops to `−0:25` immediately, in the Debt style.
+3. Balance 0:20 → tap Gaming → the picker shows Balance 0:20 and an "All (0:20)" preset → choose 45 → the Debt warning "This goes 0:25 into Debt" appears → Start. The screen turns orange (not red), and the Balance line immediately shows `−0:25` in the Debt pill.
 4. Stop that Gaming Session after 5 min and confirm → it ends, the Balance stays `−0:25`, and the Log shows Gaming −0:45.
 5. Start Reading for 25, stop after 20 min and confirm → nothing is earned and the Log has no Reading entry.
 6. Start Training for 45, close the browser, reopen an hour later → a one-time note says "Training finished at … · +0:45" and the Balance includes it. Reopening again shows no note.

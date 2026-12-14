@@ -21,8 +21,9 @@
     --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e0e0e; --fg: #ededea; --muted: #7d7d78; --line: #232323; --soft: #181818; --card: #161616; }
+    :root:not([data-theme="light"]) { --bg: #0e0e0e; --fg: #ededea; --muted: #7d7d78; --line: #262626; --soft: #1b1b1b; --card: #161616; --debt: #e5605b; }
   }
+  :root[data-theme="dark"] { --bg: #0e0e0e; --fg: #ededea; --muted: #7d7d78; --line: #262626; --soft: #1b1b1b; --card: #161616; --debt: #e5605b; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body { background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-font-smoothing: antialiased; }
@@ -119,16 +120,15 @@
   .vC .say { font-size: 28px; color: var(--muted); line-height: 1.2; }
   .vC .big { font-size: clamp(88px, 30vw, 136px); font-weight: 700; line-height: .95; letter-spacing: -0.05em; margin: 4px 0; }
   .vC .big.debt { color: var(--debt); }
-  .vC .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px 20px; }
-  .vC .act { height: 64px; border-radius: 18px; font-size: 17px; font-weight: 600; background: var(--soft); }
-  .vC .act.earn { background: var(--fg); color: var(--bg); }
-  .vC .opt { display: flex; justify-content: space-between; width: 100%; text-align: left; font-size: 22px; font-weight: 500; padding: 16px 4px; border-bottom: 1px solid var(--line); }
-  .vC .opt small { font-size: 15px; color: var(--muted); font-weight: 400; }
-  .vC .opt:last-child { border-bottom: 0; }
-  .vC .sheet h3 { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 0 4px 6px; }
-  .vC.running { --bg: var(--earn); --fg: #fff; transition: background .4s; }
-  .vC.running.spend { --bg: var(--spend); }
-  .vC.running.spend.debt { --bg: var(--debt); }
+  .vC .big.long { font-size: clamp(64px, 21vw, 96px); }
+  .vC .chips { display: flex; gap: 10px; overflow-x: auto; padding: 4px 20px 20px; scrollbar-width: none; }
+  .vC .chips::-webkit-scrollbar { display: none; }
+  .vC .chip { flex: none; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px; border-radius: 999px; background: var(--soft); font-size: 17px; font-weight: 500; }
+  .vC .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--earn); }
+  .vC .chip.spend i { background: var(--spend); }
+  .vC.running { --bg: #1f6b4a; --fg: #fff; transition: background .4s; }   /* forest green, white text ≈ 6.4:1 */
+  .vC.running.spend { --bg: #a14f17; }                                      /* burnt orange, white text ≈ 5.6:1 */
+  .vC .debtpill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fff; color: #c03a36; font-weight: 600; }
   .vC .mode { padding: 8px 28px 0; font-size: 17px; opacity: .85; }
   .vC .giant { font-size: clamp(80px, 27vw, 120px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
   .vC .giant.long { font-size: clamp(56px, 18vw, 84px); }
@@ -175,7 +175,7 @@ function setSpeed(s) { anchorVirt = now(); anchorReal = Date.now(); speed = s; }
 let state;
 function reset(scenario) {
   state = { scenario, done: SCENARIOS[scenario].map(([t, min]) => ({ tagId: t, min })), running: null,
-            lastDur: {}, picker: null, tagSheet: null, confirm: false, toast: null };
+            lastDur: {}, picker: null, confirm: false, toast: null };
 }
 const sign = id => tag(id).kind === 'earn' ? 1 : -1;
 // Rule 15/16: Completed Earning counts; every Spending counts from the moment it starts.
@@ -189,7 +189,6 @@ const progress = () => state.running ? 1 - remaining() / (state.running.min * 60
 
 function openPicker(tagId) {
   if (state.running) return;
-  state.tagSheet = null;
   state.picker = { tagId, min: state.lastDur[tagId] ?? 25 };
 }
 function startSession() {
@@ -226,6 +225,13 @@ function hm(sec) { const neg = sec < 0; sec = Math.floor(Math.abs(sec)); return 
 function cd(sec) { sec = Math.ceil(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = String(sec % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; }
 const abs = sec => hm(Math.abs(sec));
+function bal(sec) {
+  const neg = sec < 0, a = Math.floor(Math.abs(sec));
+  if (a < 86400) return hm(sec);
+  const d = Math.floor(a / 86400), h = Math.floor(a % 86400 / 3600);
+  return (neg ? MINUS : '') + d + 'd' + (h ? ' ' + h + 'h' : '');
+}
+const balAbs = sec => bal(Math.abs(sec));
 function runMeta() { const r = state.running; return sign(r.tagId) > 0 ? `+${hm(r.min * 60)} when done` : `${hm(r.min * 60)} spent`; }
 
 // ── Shared overlays ─────────────────────────────────────────────────────────
@@ -239,8 +245,8 @@ function overlays() {
     if (t.kind === 'spend') {
       const after = b - min * 60;
       info = after < 0
-        ? (b > 0 ? `Balance <b>${hm(b)}</b> · <span class="warn">This goes ${abs(after)} into Debt.</span>` : `Balance <b>${hm(b)}</b> · <span class="warn">Debt grows to ${hm(after)}.</span>`)
-        : `Balance <b>${hm(b)}</b> → <b>${hm(after)}</b>`;
+        ? (b > 0 ? `Balance <b>${bal(b)}</b> · <span class="warn">This goes ${abs(after)} into Debt.</span>` : `Balance <b>${bal(b)}</b> · <span class="warn">Debt grows to ${bal(after)}.</span>`)
+        : `Balance <b>${bal(b)}</b> → <b>${bal(after)}</b>`;
     } else info = `Earns <b>+${hm(min * 60)}</b> if you finish. Stopping early earns nothing.`;
     out += `<div class="ov-bg" data-action="closePicker"></div>
       <div class="sheet"><div class="grab"></div>
@@ -319,38 +325,35 @@ function VariantB() {
 }
 
 // ── Variant C · Sentence + takeover ─────────────────────────────────────────
-// Idle: the Balance as a sentence and two big actions, Earn / Spend, each opening
-// a sheet of Tags, then the Duration picker. Running: the whole screen floods with
+// Idle: the Balance as a sentence and a row of Tag chips in the thumb zone; a chip
+// opens the Duration picker. Running: the whole screen floods with
 // the Session's colour and becomes a single-purpose countdown with a giant Stop.
 function VariantC() {
   const b = balance(), r = state.running;
   if (r) {
     const rt = tag(r.tagId);
-    return `<div class="screen vC running ${rt.kind} ${b < 0 ? 'debt' : ''}">
+    return `<div class="screen vC running ${rt.kind}">
       <div class="mode">${rt.name} · ${rt.kind === 'earn' ? 'earning' : 'spending'}</div>
       <main><div class="giant num ${r.min >= 60 ? 'long' : ''}" data-live="remaining">${cd(remaining())}</div>
         <div class="bar"><i data-live="bar" style="width:${progress() * 100}%"></i></div>
-        <div class="balline">${runMeta()} · Balance <span class="num">${hm(b)}</span></div></main>
+        <div class="balline">${runMeta()} · Balance ${b < 0 ? `<span class="num debtpill">${bal(b)}</span>` : `<span class="num">${bal(b)}</span>`}</div></main>
       <button class="stopbig" data-action="stop">Stop</button>${overlays()}</div>`;
   }
-  const tagSheet = state.tagSheet ? `<div class="ov-bg" data-action="closeTags"></div>
-    <div class="sheet"><div class="grab"></div><h3>${state.tagSheet === 'earn' ? 'Earn time with' : 'Spend time on'}</h3>
-    ${TAGS.filter(t => t.kind === state.tagSheet).map(t => `<button class="opt" data-action="pick" data-tag="${t.id}">${t.name}<small>${state.lastDur[t.id] ?? 25} min</small></button>`).join('')}</div>` : '';
   return `<div class="screen vC">
     <main>
       <p class="say">${b < 0 ? 'You owe' : 'You have'}</p>
-      <p class="big num ${b < 0 ? 'debt' : ''}">${abs(b)}</p>
+      <p class="big num ${b < 0 ? 'debt' : ''} ${balAbs(b).length > 5 ? 'long' : ''}">${balAbs(b)}</p>
       <p class="say">${b < 0 ? 'Go earn it back.' : 'to spend.'}</p>
     </main>
-    <div class="actions"><button class="act earn" data-action="tags" data-kind="earn">Earn</button><button class="act" data-action="tags" data-kind="spend">Spend</button></div>
-    ${nav()}${tagSheet}${overlays()}</div>`;
+    <div class="chips">${TAGS.map(t => `<button class="chip ${t.kind}" data-action="pick" data-tag="${t.id}"><i></i>${t.name}</button>`).join('')}</div>
+    ${nav()}${overlays()}</div>`;
 }
 
 // ── Switcher + wiring ───────────────────────────────────────────────────────
 const VARIANTS = { A: ['Ledger', VariantA], B: ['Ring', VariantB], C: ['Sentence', VariantC] };
 const KEYS = Object.keys(VARIANTS);
 let variant = new URLSearchParams(location.search).get('variant')?.toUpperCase();
-if (!VARIANTS[variant]) variant = 'A';
+if (!VARIANTS[variant]) variant = 'C';
 
 function render() {
   const app = document.getElementById('app');
@@ -364,6 +367,7 @@ function render() {
     <span class="sep"></span>
     <button class="tog ${speed > 1 ? 'on' : ''}" data-proto="speed" title="Fast-forward time">×60</button>
     <button class="tog ${state.scenario === 'debt' ? 'on' : ''}" data-proto="debt" title="Start from a negative Balance">Debt</button>
+    <button class="tog ${document.documentElement.dataset.theme === 'dark' ? 'on' : ''}" data-proto="theme" title="Dark theme">Dark</button>
     <button data-proto="reset" title="Reset">↺</button>`;
 }
 function tick() {
@@ -377,7 +381,7 @@ function tick() {
 function go(dir) {
   variant = KEYS[(KEYS.indexOf(variant) + dir + KEYS.length) % KEYS.length];
   const u = new URL(location.href); u.searchParams.set('variant', variant); history.replaceState(null, '', u);
-  state.tagSheet = null; render();
+  state.picker = null; render();
 }
 
 document.getElementById('app').addEventListener('click', e => {
@@ -389,8 +393,6 @@ document.getElementById('app').addEventListener('click', e => {
   if (a === 'preset') p.min = Number(el.dataset.min);
   if (a === 'go') startSession();
   if (a === 'closePicker') state.picker = null;
-  if (a === 'tags') state.tagSheet = el.dataset.kind;
-  if (a === 'closeTags') state.tagSheet = null;
   if (a === 'stop') state.confirm = true;
   if (a === 'keep') state.confirm = false;
   if (a === 'confirmStop') confirmStop();
@@ -404,6 +406,7 @@ document.getElementById('proto').addEventListener('click', e => {
   if (a === 'speed') { setSpeed(speed > 1 ? 1 : 60); render(); }
   if (a === 'debt') { reset(state.scenario === 'debt' ? 'normal' : 'debt'); render(); }
   if (a === 'reset') { reset('normal'); setSpeed(1); render(); }
+  if (a === 'theme') { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; render(); }
 });
 document.addEventListener('keydown', e => {
   if (e.target.closest('input, textarea, [contenteditable]')) return;
