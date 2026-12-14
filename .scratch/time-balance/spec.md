@@ -1,0 +1,159 @@
+# Time Balance: v1 (proof of concept)
+
+Status: ready-for-human
+
+## Problem
+
+I want to turn time spent on worthwhile activities (reading, training, learning) into an allowance for indulgent ones (gaming, doom scrolling), and see at a glance how much allowance I have left. Terms follow [GLOSSARY.md](../../GLOSSARY.md).
+
+## Solution
+
+A mobile-first, installable web app with one big number, the **Balance**, and pomodoro-style countdown **Sessions** per **Tag**. You choose a Duration, and the Session counts down to zero:
+- A completed Earning Session adds its Duration to the Balance.
+- A Spending Session takes its Duration off the Balance the moment it starts.
+
+Everything is stored on the device.
+
+Architecture:
+- [ADR-0001](../../docs/adr/0001-local-only-storage.md): local-only storage.
+- [ADR-0002](../../docs/adr/0002-react-pwa-with-portable-domain-core.md): React PWA with a portable domain core.
+- [ADR-0003](../../docs/adr/0003-no-end-alert-when-app-is-closed.md): no end-of-Session alert while the app is closed.
+
+## Domain rules
+
+These live in the framework-free domain core and must be covered by unit tests.
+
+### Tags
+
+1. A Tag has a stable id, a name, and a kind: `earning` or `spending`.
+2. Tag names are non-empty after trimming. Two non-archived Tags can't share a name (case-insensitive).
+3. A Tag can be renamed at any time. Past Sessions show the new name.
+4. A Tag's kind can be changed only while it has no Sessions.
+5. A Tag with Sessions can't be deleted, only **archived**. An Archived tag:
+   - can't start new Sessions
+   - stays visible on its existing Sessions in the Session Log
+   - still counts toward the Balance
+   - can be unarchived.
+6. A Tag with no Sessions can be deleted permanently.
+
+### Sessions
+
+7. A Session has a stable id, a Tag id, a start timestamp (to the second) and a Duration in whole minutes.
+8. A Duration is between **1 and 240 minutes**, chosen at start and never changed. There is no pause, no extension, and no editing of a Running Session.
+9. **At most one Running Session** exists at any moment. While one runs, no other Session can start. It can only complete or be stopped.
+10. **Start** needs a non-archived Tag and a Duration. The Session starts now.
+11. **Complete**: a Session completes when `start + Duration` is reached, whether or not the app is open. Completing writes nothing and needs no running code. A Session whose end time has passed is complete.
+12. **Stop**: ending the Running Session before it reaches zero.
+    - Stopping an **Earning** Session discards it completely. It earns nothing and leaves no trace in the Session Log.
+    - Stopping a **Spending** Session marks it stopped. It still spends its full Duration and appears in the Session Log like any other Spending Session.
+13. **Delete**: any Session that is not running can be deleted, which removes it from the Session Log and the Balance. Sessions can't be added or edited by hand.
+14. Because Sessions only start "now" and never overlap a Running Session, no two Sessions ever overlap. No overlap checks are needed.
+
+### Balance
+
+15. Balance = (sum of Durations of **Completed** Earning Sessions) − (sum of Durations of **all** Spending Sessions, including the running one and stopped ones). Archived tags are included.
+16. The Balance moves in steps, never continuously:
+    - starting a Spending Session takes its full Duration off at once
+    - completing an Earning Session adds its full Duration at that moment
+    - a Running Earning Session counts as **pending**: shown, but not part of the Balance.
+17. The Balance can be negative (**Debt**). It never resets or expires.
+18. Every Session converts 1:1. There are no multipliers.
+
+### Day grouping
+
+19. A Session belongs to the local calendar day (device time zone) on which it **started**. A Session that crosses midnight is not split.
+
+## Starting a Session: the Duration picker
+
+Tapping a Tag opens a picker sheet with:
+- The Tag's name and what it will do: "earns" or "spends".
+- Preset Durations: **15 / 25 / 45 / 60** min.
+- A custom Duration from 1 to 240 min in whole minutes, changed with − / + steps.
+- For a Spending Tag only:
+  - the current Balance
+  - an **All** preset equal to the Balance (rounded down to whole minutes, capped at 240), shown only when the Balance is at least 1 min
+  - if the chosen Duration is more than the Balance, a warning: "This goes 0:25 into Debt." Starting is still allowed.
+- A **Start** button.
+
+The Duration last used for each Tag is pre-selected. A Tag that has never been used defaults to 25.
+
+## Ending a Session
+
+- **Reaching zero while the app is open**: play a short sound and show "Time's up" with the result (e.g. "Reading · +0:25"). Vibrate where the device supports it. One tap dismisses it.
+- **Reaching zero while the app is closed**: there is no alert ([ADR-0003](../../docs/adr/0003-no-end-alert-when-app-is-closed.md)). The next time the app opens, show a one-time note for each Session that completed while it was closed, e.g. "Reading finished at 21:25 · +0:25". One tap dismisses it, and it isn't shown again.
+- **Stop** always asks for confirmation first:
+  - Earning: "Stop Reading? You'll earn nothing."
+  - Spending: "Stop Gaming? The full 0:45 is still spent."
+
+## Screens
+
+Mobile layout throughout. On wide screens the same layout is centered in a narrow column. A bottom bar switches between **Home**, **Log** and **Tags**.
+
+### Home
+
+- **Balance**, large, as `h:mm` with a sign when negative (e.g. `−0:35`). It is styled differently in Debt.
+- **Running Session** (only while one runs) shows:
+  - its Tag and kind
+  - the **time remaining**, counting down every second
+  - progress through the Duration
+  - what it means for the Balance: "+0:25 when done" for Earning, or "0:45 spent" for Spending
+  - a **Stop** button.
+- **Tag buttons**: non-archived Tags, grouped under *Earn* and *Spend*. Tapping one opens the Duration picker. They are disabled while a Session is running.
+- Empty state, when no Tags exist: a prompt to add the starter set in one tap, or to create a Tag.
+
+### Log
+
+- All Sessions, newest first, grouped under day headings (rule 19). Each day shows its net total.
+- Each row shows the Tag name, the start time, and a signed Duration (`+0:25` / `−0:45`). A Running Session is shown at the top with its time remaining. A Running Earning Session is marked pending.
+- Swipe or tap a row that isn't running to **Delete** it, with confirmation. There is no add and no edit.
+
+### Tags
+
+- A list of Tags grouped by kind, with archived Tags in a collapsed section.
+- Create a Tag (name + kind) and rename one.
+- Change a Tag's kind, only while it has no Sessions (rule 4).
+- Archive or unarchive a Tag that has Sessions. Delete a Tag that has none (rules 5–6).
+
+### Starter set
+
+Earning: Reading, Training, Learning. Spending: Gaming, Scrolling. These are ordinary Tags afterwards.
+
+## Display formats
+
+- Durations and the Balance use `h:mm`. Hours are not capped (`27:05`).
+- Time remaining uses `m:ss` under an hour and `h:mm:ss` from an hour up.
+- Clock times and dates use the device locale.
+
+## Storage
+
+- IndexedDB, holding Tags, Sessions, and the last Duration used per Tag. Tags and Sessions have stable unique ids (UUIDs).
+- A stored schema version number, so the data can be migrated later.
+- On first launch, call `navigator.storage.persist()`. No UI is needed if it is refused.
+- A Session stores its start, its Duration, and whether it was stopped. Whether it is running or completed is always calculated from the current time, never stored. This is why a Session completes correctly while the app is closed.
+- To show each "finished while away" note only once, record which completed Sessions have already been shown.
+- The domain core has no storage imports. It works on plain data, and a thin repository layer in the app reads and writes IndexedDB.
+
+## Platform
+
+- TypeScript, React, Vite.
+- An installable PWA: a manifest, icons, and a service worker that caches the app shell so it works fully offline.
+- Static hosting on GitHub Pages, deployed by a GitHub Actions workflow on push to `main`.
+  - The app is served from a sub-path (`/<repo>/`), not the domain root. Vite's `base`, the manifest's `start_url`/`scope` and the service worker scope must all use that sub-path, so installing the app and using it offline work.
+  - Navigation must not depend on server rewrites (GitHub Pages has none). Use hash routing, or switch screens in state, so a reload on any screen works.
+- Suggested layout: `src/domain/` (pure core and its tests), `src/storage/`, `src/ui/`.
+
+## Out of scope for v1
+
+Open-ended (stopwatch) Sessions, pause, extending or editing a Running Session, partial credit, manually adding or editing Sessions, breaks and pomodoro cycles, multipliers or exchange rates, Balance resets or periods, accounts, a backend, sync, import/export, push notifications or any alert while the app is closed, stats and charts, goals and limits, multiple people, and a separate desktop layout.
+
+## Acceptance scenarios
+
+1. Fresh install → add the starter set → tap Reading → pick 25 → Start. The countdown runs from 25:00, Home shows "+0:25 when done", the Balance doesn't change, and the Tag buttons are disabled.
+2. Let the Reading Session reach zero with the app open → "Time's up · Reading +0:25" appears, and the Balance goes up by 0:25.
+3. Balance 0:20 → tap Gaming → the picker shows Balance 0:20 and an "All (0:20)" preset → choose 45 → the Debt warning "This goes 0:25 into Debt" appears → Start. The Balance drops to `−0:25` immediately, in the Debt style.
+4. Stop that Gaming Session after 5 min and confirm → it ends, the Balance stays `−0:25`, and the Log shows Gaming −0:45.
+5. Start Reading for 25, stop after 20 min and confirm → nothing is earned and the Log has no Reading entry.
+6. Start Training for 45, close the browser, reopen an hour later → a one-time note says "Training finished at … · +0:45" and the Balance includes it. Reopening again shows no note.
+7. Delete a past Gaming Session → it disappears from the Log and the Balance rises by its Duration.
+8. A Session that started 23:50 and ran 45 min → listed under the day it started.
+9. Try to change Gaming's kind to Earning after it has Sessions → not allowed. Archive Gaming instead → it disappears from Home, and its Sessions stay in the Log and the Balance.

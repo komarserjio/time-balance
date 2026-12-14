@@ -1,0 +1,419 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code.
+  Question: what should the Home screen look like, now that Sessions are countdowns?
+  Three structurally different, minimalist, mobile-first variants, switchable via ?variant=A|B|C
+  (floating pink pill at the top, or ← / → keys). State is in memory only; reload resets it.
+  Pill controls: ×60 fast-forwards time (a 25-min Session takes 25 s), Debt starts from −0:35, ↺ resets.
+  Open this file directly in a browser — no build step.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Home prototype</title>
+<style>
+  :root {
+    --bg: #fafaf7; --fg: #141414; --muted: #8b8b86; --line: #e7e6e1; --soft: #f0efea; --card: #ffffff;
+    --earn: #2f9e6b; --spend: #d9822b; --debt: #d64545;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+    --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e0e0e; --fg: #ededea; --muted: #7d7d78; --line: #232323; --soft: #181818; --card: #161616; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:disabled { cursor: default; }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  #app { max-width: 440px; margin: 0 auto; min-height: 100dvh; position: relative; }
+  .screen { min-height: 100dvh; display: flex; flex-direction: column; padding-top: calc(64px + var(--safe-top)); background: var(--bg); color: var(--fg); }
+
+  /* App nav (part of the design being evaluated) */
+  .nav { display: flex; justify-content: space-around; padding: 10px 16px calc(14px + var(--safe-bottom)); border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .nav span { padding: 8px 12px; } .nav .on { color: var(--fg); font-weight: 600; }
+
+  /* ───────── Shared overlays: Duration picker, Stop confirmation, Time's up ───────── */
+  .ov-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 10; animation: fade .15s; }
+  .sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 11; width: 100%; max-width: 440px; background: var(--bg); color: var(--fg); border-radius: 22px 22px 0 0; padding: 10px 20px calc(20px + var(--safe-bottom)); animation: up .2s ease-out; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 16px; }
+  .pk-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .pk-tag { font-size: 20px; font-weight: 600; }
+  .pk-kind { font-size: 14px; color: var(--muted); }
+  .pk-val { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 18px; }
+  .pk-val .v { font-size: 56px; font-weight: 300; line-height: 1; }
+  .pk-val .v small { font-size: 18px; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+  .pk-val button { width: 52px; height: 52px; border-radius: 50%; background: var(--soft); font-size: 24px; }
+  .pk-presets { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pk-presets button { flex: 1; min-width: 56px; height: 44px; border-radius: 12px; background: var(--soft); font-size: 15px; font-weight: 500; }
+  .pk-presets button.on { background: var(--fg); color: var(--bg); }
+  .pk-info { font-size: 14px; color: var(--muted); margin-top: 16px; min-height: 20px; }
+  .pk-info b { font-weight: 600; color: var(--fg); }
+  .pk-info .warn { color: var(--debt); }
+  .pk-go { width: 100%; height: 56px; border-radius: 16px; background: var(--fg); color: var(--bg); font-size: 17px; font-weight: 600; margin-top: 16px; }
+  .dialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 11; width: calc(100% - 48px); max-width: 340px; background: var(--bg); color: var(--fg); border-radius: 20px; padding: 24px 20px 16px; text-align: center; animation: fade .15s; }
+  .dialog h3 { font-size: 19px; font-weight: 600; }
+  .dialog p { font-size: 15px; color: var(--muted); margin: 8px 0 20px; }
+  .dialog .btns { display: grid; gap: 8px; }
+  .dialog button { height: 48px; border-radius: 12px; font-size: 16px; font-weight: 600; }
+  .dialog .keep { background: var(--fg); color: var(--bg); }
+  .dialog .kill { color: var(--debt); }
+  .toast { position: fixed; top: calc(60px + var(--safe-top)); left: 50%; transform: translateX(-50%); z-index: 12; width: calc(100% - 32px); max-width: 408px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--fg); color: var(--bg); font-size: 15px; animation: drop .25s ease-out; }
+  .toast b { font-weight: 600; } .toast span { flex: 1; }
+  .toast button { opacity: .6; font-size: 18px; padding: 0 4px; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes up { from { transform: translate(-50%, 100%); } }
+  @keyframes drop { from { transform: translate(-50%, -20px); opacity: 0; } }
+
+  /* ───────── Variant A · Ledger ───────── */
+  .vA main { flex: 1; padding: 0 24px 24px; }
+  .vA .hero { padding: 24px 0 28px; }
+  .vA .label, .vA h2 { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .vA .big { font-size: clamp(72px, 24vw, 112px); font-weight: 200; line-height: 1; margin: 8px 0 6px; }
+  .vA .big.debt { color: var(--debt); }
+  .vA .cap { font-size: 15px; color: var(--muted); }
+  .vA .run { border-top: 1px solid var(--fg); padding: 14px 0 18px; margin-bottom: 20px; }
+  .vA .run-top { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+  .vA .run-top .name { flex: 1; }
+  .vA .run-top button { font-size: 15px; font-weight: 600; padding: 8px 16px; border: 1px solid var(--fg); border-radius: 999px; }
+  .vA .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--earn); animation: pulse 1.6s ease-in-out infinite; }
+  .vA .dot.spend { background: var(--spend); }
+  .vA .left { font-size: 48px; font-weight: 300; margin: 12px 0 10px; }
+  .vA .bar { height: 2px; background: var(--line); }
+  .vA .bar i { display: block; height: 100%; background: var(--fg); transition: width .3s linear; }
+  .vA .meta { font-size: 14px; color: var(--muted); margin-top: 10px; }
+  .vA .group + .group { margin-top: 24px; }
+  .vA h2 { margin: 8px 0 4px; }
+  .vA .row { display: flex; width: 100%; justify-content: space-between; align-items: center; min-height: 56px; border-bottom: 1px solid var(--line); font-size: 19px; text-align: left; }
+  .vA .row .hint { font-size: 15px; color: var(--muted); }
+  .vA .row:disabled { opacity: .3; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  /* ───────── Variant B · Ring ───────── */
+  .vB { --bg: #0b0b0b; --fg: #f1f1ee; --line: #1f1f1f; --muted: #6f6f6a; --soft: #1a1a1a; }
+  .vB .topbal { text-align: center; font-size: 14px; color: var(--muted); min-height: 20px; }
+  .vB .topbal b { color: var(--fg); font-weight: 500; } .vB .topbal b.debt { color: var(--debt); }
+  .vB .ringwrap { flex: 1; display: grid; place-items: center; padding: 8px 24px; }
+  .vB .ring { position: relative; width: min(78vw, 300px); aspect-ratio: 1; }
+  .vB svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .vB .track { stroke: #1d1d1d; }
+  .vB .prog { transition: stroke-dashoffset .3s linear; stroke-linecap: round; }
+  .vB .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; }
+  .vB .big { font-size: clamp(52px, 17vw, 72px); font-weight: 300; line-height: 1; }
+  .vB .big.debt { color: var(--debt); }
+  .vB .sub { font-size: 14px; color: var(--muted); }
+  .vB .dock { padding: 0 0 16px; min-height: 160px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .vB .stop { display: block; margin: 0 auto 20px; width: 76px; height: 76px; border-radius: 50%; background: #f1f1ee; color: #0b0b0b; font-weight: 600; font-size: 15px; }
+  .vB .chips { display: flex; gap: 10px; overflow-x: auto; padding: 4px 24px; scrollbar-width: none; }
+  .vB .chips::-webkit-scrollbar { display: none; }
+  .vB .chip { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px; border-radius: 999px; background: #171717; font-size: 16px; }
+  .vB .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--earn); }
+  .vB .chip.spend i { background: var(--spend); }
+  .vB .chip:disabled { opacity: .3; }
+
+  /* ───────── Variant C · Sentence + takeover ───────── */
+  .vC main { flex: 1; padding: 24px 28px; display: flex; flex-direction: column; justify-content: center; }
+  .vC .say { font-size: 28px; color: var(--muted); line-height: 1.2; }
+  .vC .big { font-size: clamp(88px, 30vw, 136px); font-weight: 700; line-height: .95; letter-spacing: -0.05em; margin: 4px 0; }
+  .vC .big.debt { color: var(--debt); }
+  .vC .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px 20px; }
+  .vC .act { height: 64px; border-radius: 18px; font-size: 17px; font-weight: 600; background: var(--soft); }
+  .vC .act.earn { background: var(--fg); color: var(--bg); }
+  .vC .opt { display: flex; justify-content: space-between; width: 100%; text-align: left; font-size: 22px; font-weight: 500; padding: 16px 4px; border-bottom: 1px solid var(--line); }
+  .vC .opt small { font-size: 15px; color: var(--muted); font-weight: 400; }
+  .vC .opt:last-child { border-bottom: 0; }
+  .vC .sheet h3 { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 0 4px 6px; }
+  .vC.running { --bg: var(--earn); --fg: #fff; transition: background .4s; }
+  .vC.running.spend { --bg: var(--spend); }
+  .vC.running.spend.debt { --bg: var(--debt); }
+  .vC .mode { padding: 8px 28px 0; font-size: 17px; opacity: .85; }
+  .vC .giant { font-size: clamp(80px, 27vw, 120px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .vC .giant.long { font-size: clamp(56px, 18vw, 84px); }
+  .vB .big.long { font-size: clamp(44px, 13vw, 56px); }
+  .vC .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); margin: 20px 0 14px; }
+  .vC .bar i { display: block; height: 100%; border-radius: 2px; background: #fff; transition: width .3s linear; }
+  .vC .balline { font-size: 17px; opacity: .9; }
+  .vC .stopbig { margin: 0 20px calc(20px + var(--safe-bottom)); height: 64px; border-radius: 18px; background: rgba(255,255,255,.95); color: #111; font-size: 18px; font-weight: 700; }
+
+  /* ───────── Prototype switcher (NOT part of the design) ───────── */
+  .proto { position: fixed; top: calc(10px + var(--safe-top)); left: 50%; transform: translateX(-50%); z-index: 99; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: #ff2d78; color: #fff; font: 600 12px/1 ui-monospace, Menlo, monospace; box-shadow: 0 4px 16px rgba(0,0,0,.25); white-space: nowrap; }
+  .proto button { color: #fff; padding: 8px 10px; border-radius: 999px; }
+  .proto button:hover { background: rgba(255,255,255,.18); }
+  .proto .lbl { padding: 0 6px; min-width: 92px; text-align: center; }
+  .proto .sep { width: 1px; height: 16px; background: rgba(255,255,255,.4); margin: 0 2px; }
+  .proto .tog.on { background: #fff; color: #ff2d78; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="proto" id="proto"></div>
+
+<script>
+// ── In-memory model (mirrors spec rules 7–18, simplified) ───────────────────
+const TAGS = [
+  { id: 'reading',   name: 'Reading',   kind: 'earn' },
+  { id: 'training',  name: 'Training',  kind: 'earn' },
+  { id: 'learning',  name: 'Learning',  kind: 'earn' },
+  { id: 'gaming',    name: 'Gaming',    kind: 'spend' },
+  { id: 'scrolling', name: 'Scrolling', kind: 'spend' },
+];
+const tag = id => TAGS.find(t => t.id === id);
+const SCENARIOS = {
+  normal: [['reading', 60], ['training', 45], ['gaming', 20]],  // 1:25
+  debt:   [['reading', 10], ['gaming', 45]],                    // −0:35
+};
+const PRESETS = [15, 25, 45, 60];
+
+// Virtual clock so ×60 can fast-forward a Running Session.
+let speed = 1, anchorReal = Date.now(), anchorVirt = Date.now();
+const now = () => anchorVirt + (Date.now() - anchorReal) * speed;
+function setSpeed(s) { anchorVirt = now(); anchorReal = Date.now(); speed = s; }
+
+let state;
+function reset(scenario) {
+  state = { scenario, done: SCENARIOS[scenario].map(([t, min]) => ({ tagId: t, min })), running: null,
+            lastDur: {}, picker: null, tagSheet: null, confirm: false, toast: null };
+}
+const sign = id => tag(id).kind === 'earn' ? 1 : -1;
+// Rule 15/16: Completed Earning counts; every Spending counts from the moment it starts.
+function balance() {
+  let b = state.done.reduce((s, x) => s + sign(x.tagId) * x.min * 60, 0);
+  if (state.running && sign(state.running.tagId) < 0) b -= state.running.min * 60;
+  return b;
+}
+const remaining = () => state.running ? Math.max(0, state.running.start + state.running.min * 60000 - now()) / 1000 : 0;
+const progress = () => state.running ? 1 - remaining() / (state.running.min * 60) : 0;
+
+function openPicker(tagId) {
+  if (state.running) return;
+  state.tagSheet = null;
+  state.picker = { tagId, min: state.lastDur[tagId] ?? 25 };
+}
+function startSession() {
+  const { tagId, min } = state.picker;
+  state.running = { tagId, min, start: now() };
+  state.lastDur[tagId] = min;
+  state.picker = null;
+}
+function confirmStop() {
+  const r = state.running;
+  if (sign(r.tagId) < 0) state.done.push({ tagId: r.tagId, min: r.min });   // Spending: counted in full
+  state.running = null; state.confirm = false;                              // Earning: discarded
+}
+function complete() {
+  const r = state.running;
+  state.done.push({ tagId: r.tagId, min: r.min });
+  state.running = null; state.confirm = false;
+  state.toast = { name: tag(r.tagId).name, amount: (sign(r.tagId) > 0 ? '+' : MINUS) + hm(r.min * 60) };
+  beep();
+}
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 880; g.gain.setValueAtTime(.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .5);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .5);
+    navigator.vibrate?.(200);
+  } catch {}
+}
+
+// ── Formatting ──────────────────────────────────────────────────────────────
+const MINUS = '−';
+function hm(sec) { const neg = sec < 0; sec = Math.floor(Math.abs(sec)); return (neg ? MINUS : '') + Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0'); }
+function cd(sec) { sec = Math.ceil(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; }
+const abs = sec => hm(Math.abs(sec));
+function runMeta() { const r = state.running; return sign(r.tagId) > 0 ? `+${hm(r.min * 60)} when done` : `${hm(r.min * 60)} spent`; }
+
+// ── Shared overlays ─────────────────────────────────────────────────────────
+function overlays() {
+  let out = '';
+  if (state.picker) {
+    const t = tag(state.picker.tagId), min = state.picker.min, b = balance();
+    const allMin = Math.min(240, Math.floor(b / 60));
+    const presets = [...PRESETS.map(p => [p, String(p)]), ...(t.kind === 'spend' && allMin >= 1 ? [[allMin, `All ${hm(allMin * 60)}`]] : [])];
+    let info = '';
+    if (t.kind === 'spend') {
+      const after = b - min * 60;
+      info = after < 0
+        ? (b > 0 ? `Balance <b>${hm(b)}</b> · <span class="warn">This goes ${abs(after)} into Debt.</span>` : `Balance <b>${hm(b)}</b> · <span class="warn">Debt grows to ${hm(after)}.</span>`)
+        : `Balance <b>${hm(b)}</b> → <b>${hm(after)}</b>`;
+    } else info = `Earns <b>+${hm(min * 60)}</b> if you finish. Stopping early earns nothing.`;
+    out += `<div class="ov-bg" data-action="closePicker"></div>
+      <div class="sheet"><div class="grab"></div>
+        <div class="pk-head"><span class="pk-tag">${t.name}</span><span class="pk-kind">${t.kind === 'earn' ? 'earns time' : 'spends time'}</span></div>
+        <div class="pk-val"><button data-action="step" data-d="-1" aria-label="Shorter">−</button>
+          <span class="v num">${min}<small>min</small></span>
+          <button data-action="step" data-d="1" aria-label="Longer">+</button></div>
+        <div class="pk-presets">${presets.map(([v, l]) => `<button class="${v === min ? 'on' : ''}" data-action="preset" data-min="${v}">${l}</button>`).join('')}</div>
+        <div class="pk-info">${info}</div>
+        <button class="pk-go" data-action="go">Start ${hm(min * 60)}</button>
+      </div>`;
+  }
+  if (state.confirm && state.running) {
+    const t = tag(state.running.tagId);
+    out += `<div class="ov-bg" data-action="keep"></div><div class="dialog">
+      <h3>Stop ${t.name}?</h3>
+      <p>${t.kind === 'earn' ? "You'll earn nothing." : `The full ${hm(state.running.min * 60)} is still spent.`}</p>
+      <div class="btns"><button class="keep" data-action="keep">Keep going</button><button class="kill" data-action="confirmStop">Stop</button></div></div>`;
+  }
+  if (state.toast) out += `<div class="toast" data-action="dismiss"><span>Time's up · <b>${state.toast.name} ${state.toast.amount}</b></span><button aria-label="Dismiss">✕</button></div>`;
+  return out;
+}
+
+const nav = () => `<nav class="nav"><span class="on">Home</span><span>Log</span><span>Tags</span></nav>`;
+
+// ── Variant A · Ledger ──────────────────────────────────────────────────────
+// Typography-led list. Balance as a big light numeral; the Running Session is a
+// ruled block with a countdown and hairline progress; Tags are plain rows.
+function VariantA() {
+  const b = balance(), r = state.running, rt = r && tag(r.tagId);
+  const row = t => `<button class="row" data-action="pick" data-tag="${t.id}" ${r ? 'disabled' : ''}>
+      <span>${t.name}</span><span class="hint">${t.kind === 'earn' ? '+' : MINUS}</span></button>`;
+  return `<div class="screen vA"><main>
+    <section class="hero">
+      <div class="label">Balance</div>
+      <div class="big num ${b < 0 ? 'debt' : ''}">${hm(b)}</div>
+      <div class="cap">${b < 0 ? 'in debt — earn it back' : 'available to spend'}</div>
+    </section>
+    ${r ? `<section class="run">
+      <div class="run-top"><span class="dot ${rt.kind}"></span><span class="name">${rt.name}</span><button data-action="stop">Stop</button></div>
+      <div class="left num" data-live="remaining">${cd(remaining())}</div>
+      <div class="bar"><i data-live="bar" style="width:${progress() * 100}%"></i></div>
+      <div class="meta">${runMeta()}</div></section>` : ''}
+    <section class="group"><h2>Earn</h2>${TAGS.filter(t => t.kind === 'earn').map(row).join('')}</section>
+    <section class="group"><h2>Spend</h2>${TAGS.filter(t => t.kind === 'spend').map(row).join('')}</section>
+  </main>${nav()}${overlays()}</div>`;
+}
+
+// ── Variant B · Ring ────────────────────────────────────────────────────────
+// Dark, centred gauge. Idle: the ring is the Balance on a 4-hour scale.
+// Running: the ring is the countdown itself, draining in the Tag's colour.
+// Tags are chips in the thumb zone; Stop is a round button above them.
+const RING_FULL = 4 * 3600, C = 2 * Math.PI * 88;
+function ringStyle() {
+  const r = state.running, b = balance();
+  if (r) return { frac: 1 - progress(), color: sign(r.tagId) > 0 ? 'var(--earn)' : 'var(--spend)' };
+  return { frac: Math.max(0, Math.min(1, b / RING_FULL)), color: b < 0 ? 'var(--debt)' : '#f1f1ee' };
+}
+function VariantB() {
+  const b = balance(), r = state.running, rt = r && tag(r.tagId), rs = ringStyle();
+  return `<div class="screen vB">
+    <div class="topbal">${r ? `Balance <b class="num ${b < 0 ? 'debt' : ''}">${hm(b)}</b>` : ''}</div>
+    <div class="ringwrap"><div class="ring">
+      <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="88" fill="none" stroke-width="6"/>
+        <circle class="prog" data-live="ring" cx="100" cy="100" r="88" fill="none" stroke-width="6"
+          stroke="${rs.color}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - rs.frac)}"/></svg>
+      <div class="center">
+        ${r ? `<div class="big num ${r.min >= 60 ? 'long' : ''}" data-live="remaining">${cd(remaining())}</div><div class="sub">${rt.name} · ${runMeta()}</div>`
+            : `<div class="big num ${b < 0 ? 'debt' : ''}">${hm(b)}</div><div class="sub">${b < 0 ? 'in debt' : 'to spend'}</div>`}
+      </div></div></div>
+    <div class="dock">
+      ${r ? `<button class="stop" data-action="stop">Stop</button>` : ''}
+      <div class="chips">${TAGS.map(t => `<button class="chip ${t.kind}" data-action="pick" data-tag="${t.id}" ${r ? 'disabled' : ''}><i></i>${t.name}</button>`).join('')}</div>
+    </div>
+    ${nav()}${overlays()}</div>`;
+}
+
+// ── Variant C · Sentence + takeover ─────────────────────────────────────────
+// Idle: the Balance as a sentence and two big actions, Earn / Spend, each opening
+// a sheet of Tags, then the Duration picker. Running: the whole screen floods with
+// the Session's colour and becomes a single-purpose countdown with a giant Stop.
+function VariantC() {
+  const b = balance(), r = state.running;
+  if (r) {
+    const rt = tag(r.tagId);
+    return `<div class="screen vC running ${rt.kind} ${b < 0 ? 'debt' : ''}">
+      <div class="mode">${rt.name} · ${rt.kind === 'earn' ? 'earning' : 'spending'}</div>
+      <main><div class="giant num ${r.min >= 60 ? 'long' : ''}" data-live="remaining">${cd(remaining())}</div>
+        <div class="bar"><i data-live="bar" style="width:${progress() * 100}%"></i></div>
+        <div class="balline">${runMeta()} · Balance <span class="num">${hm(b)}</span></div></main>
+      <button class="stopbig" data-action="stop">Stop</button>${overlays()}</div>`;
+  }
+  const tagSheet = state.tagSheet ? `<div class="ov-bg" data-action="closeTags"></div>
+    <div class="sheet"><div class="grab"></div><h3>${state.tagSheet === 'earn' ? 'Earn time with' : 'Spend time on'}</h3>
+    ${TAGS.filter(t => t.kind === state.tagSheet).map(t => `<button class="opt" data-action="pick" data-tag="${t.id}">${t.name}<small>${state.lastDur[t.id] ?? 25} min</small></button>`).join('')}</div>` : '';
+  return `<div class="screen vC">
+    <main>
+      <p class="say">${b < 0 ? 'You owe' : 'You have'}</p>
+      <p class="big num ${b < 0 ? 'debt' : ''}">${abs(b)}</p>
+      <p class="say">${b < 0 ? 'Go earn it back.' : 'to spend.'}</p>
+    </main>
+    <div class="actions"><button class="act earn" data-action="tags" data-kind="earn">Earn</button><button class="act" data-action="tags" data-kind="spend">Spend</button></div>
+    ${nav()}${tagSheet}${overlays()}</div>`;
+}
+
+// ── Switcher + wiring ───────────────────────────────────────────────────────
+const VARIANTS = { A: ['Ledger', VariantA], B: ['Ring', VariantB], C: ['Sentence', VariantC] };
+const KEYS = Object.keys(VARIANTS);
+let variant = new URLSearchParams(location.search).get('variant')?.toUpperCase();
+if (!VARIANTS[variant]) variant = 'A';
+
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = VARIANTS[variant][1]();
+  // Let full-bleed variants (dark Ring, coloured takeover) fill the whole window on wide screens.
+  document.body.style.background = getComputedStyle(app.firstElementChild).backgroundColor;
+  document.getElementById('proto').innerHTML = `
+    <button data-proto="prev" aria-label="Previous variant">‹</button>
+    <span class="lbl">${variant} · ${VARIANTS[variant][0]}</span>
+    <button data-proto="next" aria-label="Next variant">›</button>
+    <span class="sep"></span>
+    <button class="tog ${speed > 1 ? 'on' : ''}" data-proto="speed" title="Fast-forward time">×60</button>
+    <button class="tog ${state.scenario === 'debt' ? 'on' : ''}" data-proto="debt" title="Start from a negative Balance">Debt</button>
+    <button data-proto="reset" title="Reset">↺</button>`;
+}
+function tick() {
+  if (!state.running) return;
+  if (remaining() <= 0) { complete(); return render(); }
+  document.querySelectorAll('[data-live="remaining"]').forEach(el => el.textContent = cd(remaining()));
+  document.querySelectorAll('[data-live="bar"]').forEach(el => el.style.width = progress() * 100 + '%');
+  const ring = document.querySelector('[data-live="ring"]');
+  if (ring) ring.setAttribute('stroke-dashoffset', C * (1 - ringStyle().frac));
+}
+function go(dir) {
+  variant = KEYS[(KEYS.indexOf(variant) + dir + KEYS.length) % KEYS.length];
+  const u = new URL(location.href); u.searchParams.set('variant', variant); history.replaceState(null, '', u);
+  state.tagSheet = null; render();
+}
+
+document.getElementById('app').addEventListener('click', e => {
+  const el = e.target.closest('[data-action]'); if (!el) return;
+  const a = el.dataset.action, p = state.picker;
+  if (a === 'pick') openPicker(el.dataset.tag);
+  if (a === 'step') { const d = Number(el.dataset.d), step = (d < 0 ? p.min <= 5 : p.min < 5) ? 1 : 5;
+                      p.min = Math.max(1, Math.min(240, p.min + d * step)); }
+  if (a === 'preset') p.min = Number(el.dataset.min);
+  if (a === 'go') startSession();
+  if (a === 'closePicker') state.picker = null;
+  if (a === 'tags') state.tagSheet = el.dataset.kind;
+  if (a === 'closeTags') state.tagSheet = null;
+  if (a === 'stop') state.confirm = true;
+  if (a === 'keep') state.confirm = false;
+  if (a === 'confirmStop') confirmStop();
+  if (a === 'dismiss') state.toast = null;
+  render();
+});
+document.getElementById('proto').addEventListener('click', e => {
+  const a = e.target.closest('[data-proto]')?.dataset.proto;
+  if (a === 'prev') go(-1);
+  if (a === 'next') go(1);
+  if (a === 'speed') { setSpeed(speed > 1 ? 1 : 60); render(); }
+  if (a === 'debt') { reset(state.scenario === 'debt' ? 'normal' : 'debt'); render(); }
+  if (a === 'reset') { reset('normal'); setSpeed(1); render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+
+reset('normal');
+render();
+setInterval(tick, 250);
+</script>
+</body>
+</html>
