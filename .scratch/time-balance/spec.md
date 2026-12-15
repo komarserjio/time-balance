@@ -206,3 +206,4 @@ Open-ended (stopwatch) Sessions, pause, extending or editing a Running Session, 
 7. Delete a past Gaming Session → it disappears from the Log and the Balance rises by its Duration.
 8. A Session that started 23:50 and ran 45 min → listed under the day it started.
 9. Try to change Gaming's kind to Earning after it has Sessions → not allowed. Archive Gaming instead → it disappears from Home, and its Sessions stay in the Log and the Balance.
+10. Push to `main` → the workflow deploys the app to `https://komarserjio.github.io/time-balance/`. Open it on a phone, install it, turn on airplane mode, and open it from the home screen → the app loads and the existing Tags, Sessions and Balance are still there. Reloading on any screen gives no 404.
