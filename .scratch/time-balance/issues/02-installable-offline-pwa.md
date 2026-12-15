@@ -6,13 +6,25 @@ Covers the install-and-offline part of acceptance scenario 10. No Tags or Sessio
 
 **Blocked by:** 01 (Walking skeleton, deployed)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] A web app manifest with name, icons (including maskable and Apple touch icons), theme/background colors, and `start_url` and `scope` set to the `/time-balance/` sub-path.
-- [ ] A service worker, scoped to the sub-path, caches the app shell so the app loads with no network.
-- [ ] A new deploy is picked up by the service worker (no installed app stuck on an old version forever).
+- [x] A web app manifest with name, icons (including maskable and Apple touch icons), theme/background colors, and `start_url` and `scope` set to the `/time-balance/` sub-path.
+- [x] A service worker, scoped to the sub-path, caches the app shell so the app loads with no network.
+- [x] A new deploy is picked up by the service worker (no installed app stuck on an old version forever).
 - [ ] The app is installable from mobile Safari and Chrome.
-- [ ] The service worker setup caches whatever the build emits, so later tickets' new screens and assets work offline without touching it again.
+- [x] The service worker setup caches whatever the build emits, so later tickets' new screens and assets work offline without touching it again.
 - [ ] In airplane mode, the installed app opens from the home screen and shows Home with the Balance read from IndexedDB.
-- [ ] Reloading on Home, Log and Tags, online or offline, gives no 404.
+- [x] Reloading on Home, Log and Tags, online or offline, gives no 404.
 - [ ] Verified on a real phone against `https://komarserjio.github.io/time-balance/`: install, airplane mode, open from the home screen → the app loads.
+
+## Comments
+
+**2026-12-15:** Implemented with vite-plugin-pwa (Workbox `generateSW`). `pwa.test.ts` builds the app and checks the manifest, that the service worker precaches exactly the files the build emits, and its scope and registration. Icons are generated from `public/icon.svg` with `npm run icons`.
+
+New deploys: the app checks for a new service worker on every launch and whenever it returns to the foreground (an installed iOS app often resumes without a page load). The new worker takes over at once and the open page reloads into it. That is safe mid-Session, because Sessions are stored as start and end times.
+
+Checked locally in a browser against `vite preview`: the service worker activates at `/time-balance/` and precaches all 12 files. With the server stopped, Home shows the Balance from IndexedDB, and reloading `#/log` and `#/tags` works. A rebuilt "deploy" was picked up, and the open page reloaded into it.
+
+Left for a human, after this is pushed and deployed: install from mobile Safari and Chrome, turn on airplane mode, open from the home screen. The three unticked boxes cover this.
+
+Known limit: the manifest has one theme and background colour (light `#fafaf7`). On a dark-mode phone, the launch splash is light. The in-app status bar still follows the dark `theme-color` meta.

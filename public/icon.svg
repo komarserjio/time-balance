@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Time Balance: one circle, half Earning green, half Spending orange. -->
+  <rect width="512" height="512" fill="#fafaf7"/>
+  <path d="M256 96a160 160 0 0 0 0 320z" fill="#2f9e6b"/>
+  <path d="M256 96a160 160 0 0 1 0 320z" fill="#d9822b"/>
+</svg>
