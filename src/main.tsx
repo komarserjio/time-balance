@@ -6,10 +6,8 @@ import './ui/styles.css'
 
 void requestPersistentStorage()
 
-const repository = await openRepository()
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App repository={repository} />
+    <App openRepository={() => openRepository()} />
   </StrictMode>,
 )

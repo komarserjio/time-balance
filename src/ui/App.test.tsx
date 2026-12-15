@@ -8,11 +8,18 @@ import { App } from './App'
 afterEach(cleanup)
 
 it('shows an empty Balance on Home when nothing is stored', async () => {
-  const repository = await openRepository(new IDBFactory())
-  render(<App repository={repository} />)
+  render(<App openRepository={() => openRepository(new IDBFactory())} />)
 
   await screen.findByRole('main', { name: 'Home' })
   expect(screen.getByText('You have')).toBeTruthy()
   expect(screen.getByText('0:00')).toBeTruthy()
   expect(screen.getByText('to spend.')).toBeTruthy()
+})
+
+it('explains the problem instead of a blank page when storage cannot be opened', async () => {
+  render(<App openRepository={() => Promise.reject(new Error('IndexedDB unavailable'))} />)
+
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain("Can't open your saved data")
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
 })

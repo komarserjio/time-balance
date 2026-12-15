@@ -4,25 +4,50 @@ import type { Repository } from '../storage/repository'
 import { BottomBar } from './BottomBar'
 import { HomeScreen } from './HomeScreen'
 import { PlaceholderScreen } from './PlaceholderScreen'
+import { StorageErrorScreen } from './StorageErrorScreen'
 import { useHashRoute } from './useHashRoute'
 
-export function App({ repository }: { repository: Repository }) {
+type Load = { state: 'loading' } | { state: 'ready'; log: SessionLog } | { state: 'failed' }
+
+export function App({ openRepository }: { openRepository: () => Promise<Repository> }) {
   const route = useHashRoute()
-  const [log, setLog] = useState<SessionLog | null>(null)
+  const [load, setLoad] = useState<Load>({ state: 'loading' })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let live = true
-    repository.loadSessionLog().then((loaded) => live && setLog(loaded))
+    openRepository()
+      .then((repository) => repository.loadSessionLog())
+      .then(
+        (log) => live && setLoad({ state: 'ready', log }),
+        (error: unknown) => {
+          console.error('Could not open storage', error)
+          if (live) setLoad({ state: 'failed' })
+        },
+      )
     return () => {
       live = false
     }
-  }, [repository])
+  }, [openRepository, attempt])
 
-  if (!log) return null
+  if (load.state === 'loading') return null
+
+  if (load.state === 'failed') {
+    return (
+      <div className="app">
+        <StorageErrorScreen
+          onRetry={() => {
+            setLoad({ state: 'loading' })
+            setAttempt((n) => n + 1)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="app">
-      {route === 'home' && <HomeScreen log={log} />}
+      {route === 'home' && <HomeScreen log={load.log} />}
       {route === 'log' && <PlaceholderScreen title="Log" />}
       {route === 'tags' && <PlaceholderScreen title="Tags" />}
       <BottomBar current={route} />

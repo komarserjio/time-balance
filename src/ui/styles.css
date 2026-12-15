@@ -147,3 +147,31 @@ button {
   color: var(--text);
   font-weight: 600;
 }
+
+/* Shown instead of a blank page when IndexedDB can't be opened. */
+.storage-error {
+  justify-content: center;
+  gap: 24px;
+  padding: 24px 28px;
+}
+
+.storage-error h1 {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.storage-error p {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.storage-error button {
+  height: 56px;
+  border-radius: 16px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 17px;
+  font-weight: 600;
+}
