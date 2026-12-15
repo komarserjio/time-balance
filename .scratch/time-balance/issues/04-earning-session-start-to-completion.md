@@ -8,10 +8,11 @@ Covers acceptance scenarios 1 and 2. See the spec's "Starting a Session", "Endin
 
 **Status:** ready-for-agent
 
-- [ ] Domain: a Session has a stable id, a Tag id, a start timestamp to the second, a Duration in whole minutes, and a stopped flag (rule 7). Running/completed is calculated from the current time, never stored (rule 11).
+- [ ] Domain: a Session has a stable id, a Tag id, a start timestamp to the second, a Duration in whole minutes, and an end time set to `start + Duration` at Start (rule 7). This replaces the `stopped` flag in `src/domain/types.ts`; no Sessions are stored yet, so no migration is needed.
+- [ ] Domain: one function gives a Session's state at a given time (running, completed or stopped), calculated from its end time and never stored (rule 11). Every caller uses it rather than comparing times itself.
 - [ ] Domain: Duration must be 1–240 whole minutes (rule 8).
 - [ ] Domain: start requires a non-archived Tag and a valid Duration, and is refused while another Session is running (rules 9–10).
-- [ ] Domain: a Session whose `start + Duration` has passed is complete. Completed Earning Sessions add their full Duration to the Balance, and a Running Earning Session is pending and not counted (rules 15–16, 18). Unit-tested with an injected clock.
+- [ ] Domain: a Session whose end time has been reached is complete. Completed Earning Sessions add their full Duration to the Balance, and a Running Earning Session is pending and not counted (rules 15–16, 18). Unit-tested with an injected clock.
 - [ ] Duration picker sheet: Tag name and "earns", presets 15 / 30 / 45 / 60, custom Duration with − / + in whole minutes clamped to 1–240, and a Start button.
 - [ ] The last Duration used per Tag is stored and pre-selected; a never-used Tag defaults to 30.
 - [ ] Running takeover: full screen in the Earning takeover color (`#1f6b4a`) with white text, bottom bar hidden; time remaining counting down every second (`m:ss` under an hour, `h:mm:ss` from an hour up, with the smaller font for `h:mm:ss`); a progress bar; the Tag name only; a 64px full-width Stop button. The Balance is not shown and no Tag chips are reachable.

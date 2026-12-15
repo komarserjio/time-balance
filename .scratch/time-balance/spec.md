@@ -18,6 +18,7 @@ Architecture:
 - [ADR-0001](../../docs/adr/0001-local-only-storage.md): local-only storage.
 - [ADR-0002](../../docs/adr/0002-react-pwa-with-portable-domain-core.md): React PWA with a portable domain core.
 - [ADR-0003](../../docs/adr/0003-no-end-alert-when-app-is-closed.md): no end-of-Session alert while the app is closed.
+- [ADR-0004](../../docs/adr/0004-session-stores-end-time-not-stopped-flag.md): a Session stores its end time, not a stopped flag.
 
 ## Domain rules
 
@@ -38,20 +39,24 @@ These live in the framework-free domain core and must be covered by unit tests.
 
 ### Sessions
 
-7. A Session has a stable id, a Tag id, a start timestamp (to the second) and a Duration in whole minutes.
+7. A Session has a stable id, a Tag id, a start timestamp (to the second), a Duration in whole minutes, and an **end time**. At Start, the end time is `start + Duration`.
 8. A Duration is between **1 and 240 minutes**, chosen at start and never changed. There is no pause, no extension, and no editing of a Running Session.
 9. **At most one Running Session** exists at any moment. While one runs, no other Session can start. It can only complete or be stopped.
 10. **Start** needs a non-archived Tag and a Duration. The Session starts now.
-11. **Complete**: a Session completes when `start + Duration` is reached, whether or not the app is open. Completing writes nothing and needs no running code. A Session whose end time has passed is complete.
+11. **Complete**: a Session completes when its end time is reached, whether or not the app is open. Completing writes nothing and needs no running code. A Session's state is always calculated from its end time and the current time, never stored:
+    - **Running**: its end time hasn't been reached yet.
+    - **Completed**: its end time has been reached, and it is still `start + Duration`.
+    - **Stopped**: its end time has been reached, and it is earlier than `start + Duration` because the Session was stopped (rule 12). Only Spending Sessions are ever stored stopped.
 12. **Stop**: ending the Running Session before it reaches zero.
     - Stopping an **Earning** Session discards it completely. It earns nothing and leaves no trace in the Session Log.
-    - Stopping a **Spending** Session marks it stopped. It still spends its full Duration and appears in the Session Log like any other Spending Session.
+    - Stopping a **Spending** Session sets its end time to now, so it stops running at once. Its Duration doesn't change: it still spends its full Duration and appears in the Session Log like any other Spending Session.
+    - This is the only time an end time changes, and it only ever moves earlier. Nothing extends a Session (rule 8).
 13. **Delete**: any Session that is not running can be deleted, which removes it from the Session Log and the Balance. Sessions can't be added or edited by hand.
 14. Because Sessions only start "now" and never overlap a Running Session, no two Sessions ever overlap. No overlap checks are needed.
 
 ### Balance
 
-15. Balance = (sum of Durations of **Completed** Earning Sessions) − (sum of Durations of **all** Spending Sessions, including the running one and stopped ones). Archived tags are included.
+15. Balance = (sum of Durations of **Completed** Earning Sessions) − (sum of Durations of **all** Spending Sessions, including the running one and stopped ones). Archived tags are included. The Balance always uses Durations, never the time between a Session's start and end time.
 16. The Balance moves in steps, never continuously:
     - starting a Spending Session takes its full Duration off at once
     - completing an Earning Session adds its full Duration at that moment
@@ -178,7 +183,8 @@ Both reach at least 4.5:1 contrast with white text.
 - IndexedDB, holding Tags, Sessions, and the last Duration used per Tag. Tags and Sessions have stable unique ids (UUIDs).
 - A stored schema version number, so the data can be migrated later.
 - On first launch, call `navigator.storage.persist()`. No UI is needed if it is refused.
-- A Session stores its start, its Duration, and whether it was stopped. Whether it is running or completed is always calculated from the current time, never stored. This is why a Session completes correctly while the app is closed.
+- A Session stores its start, its Duration and its end time. Whether it is running, completed or stopped is always calculated from the end time and the current time (rule 11), never stored. See [ADR-0004](../../docs/adr/0004-session-stores-end-time-not-stopped-flag.md). This is why a Session completes correctly while the app is closed.
+- Setting the device clock back to before a Session's end time makes it count as Running again until that time is reached. This is accepted: it's rare and corrects itself.
 - To show each "finished while away" note only once, record which completed Sessions have already been shown.
 - The domain core has no storage imports. It works on plain data, and a thin repository layer in the app reads and writes IndexedDB.
 

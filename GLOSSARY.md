@@ -32,6 +32,10 @@ _Avoid_: Entry, record, log item, pomodoro
 The length of a Session, chosen when it starts and never changed afterwards. It is always the amount a Session earns or spends; there is no partial amount.
 _Avoid_: Planned length, elapsed time, target
 
+**End time**:
+The moment a Session stops running. At Start it is the start plus the Duration. Stopping a Spending Session moves it to the moment of Stop. It never changes the amount earned or spent, which is always the Duration.
+_Avoid_: Finish time, stop time
+
 **Running Session**:
 A Session that has started and has neither completed nor been stopped. At most one exists at any moment, and while it runs no other Session can start.
 _Avoid_: Active timer, current timer
@@ -40,8 +44,12 @@ _Avoid_: Active timer, current timer
 A Session whose countdown reached zero. It earns or spends its full Duration.
 _Avoid_: Finished pomodoro, done session
 
+**Stopped Session**:
+A Spending Session ended by Stop before it reached zero. It still spends its full Duration and appears in the Session Log like any other Spending Session, but it never shows "Time's up" or a "finished while away" note. There are no stopped Earning Sessions: they are discarded.
+_Avoid_: Cancelled session, aborted session
+
 **Stop**:
-To end a Running Session before it reaches zero. A stopped Earning Session is discarded and earns nothing. A stopped Spending Session still spends its full Duration.
+To end a Running Session before it reaches zero. A stopped Earning Session is discarded and earns nothing. A stopped Spending Session still spends its full Duration, and its End time moves to the moment of Stop.
 _Avoid_: Cancel, abort, pause
 
 **Earn**:
