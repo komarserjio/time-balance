@@ -11,6 +11,7 @@
 - [ ] Domain: a Tag can be renamed at any time, subject to rule 2 (rule 3). Unit-tested.
 - [ ] Tags screen lists Tags grouped by kind, with a form to create a Tag (name + kind) and a way to rename one. Validation errors are shown.
 - [ ] Tags are persisted through the repository and survive a reload.
+- [ ] New Tags get UUID ids (carried over from ticket 01, which had nothing to create yet).
 - [ ] Home shows the chip row: Earning Tags first, then Spending, each with its kind's dot color. Chips are 52px-tall pills, and the row scrolls horizontally.
 - [ ] Home empty state (no Tags): one tap adds the starter set (Earning: Reading, Training, Learning; Spending: Gaming, Scrolling), or the person can go create a Tag.
 - [ ] Starter-set Tags are ordinary Tags afterwards (renameable like any other).

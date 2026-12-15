@@ -15,3 +15,4 @@ Covers acceptance scenarios 4 and 5.
 - [ ] Scenario 4: stopping a Gaming 45 Session after 5 min keeps the Balance at `−0:25`, and the stored Session remains, marked stopped.
 - [ ] Scenario 5: stopping a Reading 30 Session after 20 min earns nothing, and no Reading Session remains stored.
 - [ ] Delete the `prototypes/` directory and remove the spec's link to the Home prototype (the design history stays on the `design/v1-spec` branch).
+- [ ] Domain: a stopped Session is never a Completed Session, even after its planned end has passed. The domain's completion check honours the `stopped` flag (gap found in ticket 01's review). Unit-tested.
