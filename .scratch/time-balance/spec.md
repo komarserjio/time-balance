@@ -67,15 +67,14 @@ These live in the framework-free domain core and must be covered by unit tests.
 
 Tapping a Tag opens a picker sheet with:
 - The Tag's name and what it will do: "earns" or "spends".
-- Preset Durations: **15 / 25 / 45 / 60** min.
+- Preset Durations: **15 / 30 / 45 / 60** min, the same four for Earning and Spending Tags.
 - A custom Duration from 1 to 240 min in whole minutes, changed with − / + steps.
 - For a Spending Tag only:
   - the current Balance
-  - an **All** preset equal to the Balance (rounded down to whole minutes, capped at 240), shown only when the Balance is at least 1 min
   - if the chosen Duration is more than the Balance, a warning: "This goes 0:25 into Debt." Starting is still allowed.
 - A **Start** button.
 
-The Duration last used for each Tag is pre-selected. A Tag that has never been used defaults to 25.
+The Duration last used for each Tag is pre-selected. A Tag that has never been used defaults to 30.
 
 ## Ending a Session
 
@@ -104,12 +103,11 @@ Home has two states: **idle** and **running**. Visual reference: variant C of th
 **Running** (a full-screen takeover)
 - The whole screen fills with the Session's kind color (see Visual design), and the bottom bar is hidden.
 - From top to bottom:
-  - "Reading · earning" / "Gaming · spending"
   - the **time remaining**, very large, counting down every second
   - a progress bar for the Duration
-  - one line on what it means for the Balance: "+0:25 when done · Balance 1:25" for Earning, or "0:45 spent · Balance 0:40" for Spending
-  - a large **Stop** button at the bottom, which asks for confirmation (see Ending a Session).
-- A Spending Session that puts the Balance into Debt doesn't turn the screen red. Only the Balance figure in that line changes, shown as a white pill with Debt-colored text.
+  - the Tag name only, e.g. "Reading" (the color already says Earning or Spending)
+  - a large **Stop** button at the bottom, which asks for confirmation (see Ending a Session). On the takeover, the confirmation's explanation ("You'll earn nothing." / "The full 0:45 is still spent.") is white like its title, not muted. Its Stop button is white text with a white outline, not red, so it stays readable on both colors. "Keep going" is the solid white primary button.
+- The Balance is **not shown** on this screen. It's only Tag, countdown, progress and Stop. Debt never changes the takeover: a Spending Session stays orange even when it puts the Balance into Debt.
 - When the Session completes, Home returns to idle and shows "Time's up".
 
 ### Log
@@ -152,7 +150,7 @@ The app follows the system light/dark setting. There is no in-app toggle in v1.
 - Earning: `#1f6b4a` (forest green)
 - Spending: `#a14f17` (burnt orange)
 
-Both reach at least 4.5:1 contrast with white text. The Debt pill on the takeover is white with `#c03a36` text.
+Both reach at least 4.5:1 contrast with white text.
 
 ### Type
 
@@ -199,11 +197,11 @@ Open-ended (stopwatch) Sessions, pause, extending or editing a Running Session, 
 
 ## Acceptance scenarios
 
-1. Fresh install → add the starter set → tap Reading → pick 25 → Start. The countdown runs from 25:00, Home switches to the green running takeover showing "+0:25 when done", the Balance doesn't change, and no Tag chips are reachable.
-2. Let the Reading Session reach zero with the app open → "Time's up · Reading +0:25" appears, and the Balance goes up by 0:25.
-3. Balance 0:20 → tap Gaming → the picker shows Balance 0:20 and an "All (0:20)" preset → choose 45 → the Debt warning "This goes 0:25 into Debt" appears → Start. The screen turns orange (not red), and the Balance line immediately shows `−0:25` in the Debt pill.
+1. Fresh install → add the starter set → tap Reading → pick 30 → Start. The countdown runs from 30:00, Home switches to the green running takeover showing only the countdown, a progress bar, "Reading" and Stop. The Balance doesn't change, and no Tag chips are reachable.
+2. Let the Reading Session reach zero with the app open → "Time's up · Reading +0:30" appears, and the Balance goes up by 0:30.
+3. Balance 0:20 → tap Gaming → the picker shows Balance 0:20 and the presets 15 / 30 / 45 / 60, with no "All" option → choose 45 → the Debt warning "This goes 0:25 into Debt" appears → Start. The screen turns orange (not red), and back on Home after the Session the Balance reads "You owe 0:25".
 4. Stop that Gaming Session after 5 min and confirm → it ends, the Balance stays `−0:25`, and the Log shows Gaming −0:45.
-5. Start Reading for 25, stop after 20 min and confirm → nothing is earned and the Log has no Reading entry.
+5. Start Reading for 30, stop after 20 min and confirm → nothing is earned and the Log has no Reading entry.
 6. Start Training for 45, close the browser, reopen an hour later → a one-time note says "Training finished at … · +0:45" and the Balance includes it. Reopening again shows no note.
 7. Delete a past Gaming Session → it disappears from the Log and the Balance rises by its Duration.
 8. A Session that started 23:50 and ran 45 min → listed under the day it started.
