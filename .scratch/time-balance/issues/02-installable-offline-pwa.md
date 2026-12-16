@@ -13,9 +13,9 @@ Covers the install-and-offline part of acceptance scenario 10. No Tags or Sessio
 - [x] A new deploy is picked up by the service worker (no installed app stuck on an old version forever).
 - [ ] The app is installable from mobile Safari and Chrome.
 - [x] The service worker setup caches whatever the build emits, so later tickets' new screens and assets work offline without touching it again.
-- [ ] In airplane mode, the installed app opens from the home screen and shows Home with the Balance read from IndexedDB.
+- [x] In airplane mode, the installed app opens from the home screen and shows Home with the Balance read from IndexedDB.
 - [x] Reloading on Home, Log and Tags, online or offline, gives no 404.
-- [ ] Verified on a real phone against `https://komarserjio.github.io/time-balance/`: install, airplane mode, open from the home screen → the app loads.
+- [x] Verified on a real phone against `https://komarserjio.github.io/time-balance/`: install, airplane mode, open from the home screen → the app loads.
 
 ## Comments
 
@@ -27,4 +27,4 @@ Checked locally in a browser against `vite preview`: the service worker activate
 
 Left for a human, after this is pushed and deployed: install from mobile Safari and Chrome, turn on airplane mode, open from the home screen. The three unticked boxes cover this.
 
-Known limit: the manifest has one theme and background colour (light `#fafaf7`). On a dark-mode phone, the launch splash is light. The in-app status bar still follows the dark `theme-color` meta.
+**2026-12-16:** Phone check on Android: offline works. The only problem was a light strip under the gesture handle. Android Chrome paints its navigation bar from the manifest's `theme_color`, which can't follow the system theme. Both manifest colours are now the dark `#0e0e0e`, because the app is used in dark mode. In light mode the navigation bar and launch splash are dark. Install from mobile Safari is not checked yet.

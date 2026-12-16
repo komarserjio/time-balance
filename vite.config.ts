@@ -24,8 +24,11 @@ export default defineConfig({
         start_url: base,
         scope: base,
         display: 'standalone',
-        theme_color: '#fafaf7',
-        background_color: '#fafaf7',
+        // One colour only: Android Chrome paints its navigation bar from theme_color and
+        // can't follow the system theme. Dark, the dark theme's --bg, matches how the
+        // app is used. In the browser, the theme-color metas in index.html still follow it.
+        theme_color: '#0e0e0e',
+        background_color: '#0e0e0e',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

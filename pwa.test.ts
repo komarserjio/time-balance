@@ -39,8 +39,15 @@ describe('web app manifest', () => {
     expect(m.start_url).toBe('/time-balance/')
     expect(m.scope).toBe('/time-balance/')
     expect(m.display).toBe('standalone')
-    expect(m.theme_color).toMatch(/^#[0-9a-f]{6}$/i)
-    expect(m.background_color).toMatch(/^#[0-9a-f]{6}$/i)
+  })
+
+  it('colours the system bars and splash with the dark theme background', async () => {
+    const m = await manifest()
+
+    // Android Chrome paints its navigation bar from theme_color, which can't follow
+    // the system theme; dark matches how the app is used.
+    expect(m.theme_color).toBe('#0e0e0e')
+    expect(m.background_color).toBe('#0e0e0e')
   })
 
   it('lists 192 and 512 icons, including a maskable one, that exist in the build', async () => {
